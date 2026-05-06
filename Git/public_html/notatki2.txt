@@ -1,0 +1,193 @@
+<?php
+include 'autoryzacja.php';
+
+$conn = mysqli_connect($dbhost, $dbuser, $dbpass, $dbname)
+    or die("Błąd połączenia: " . mysqli_connect_error());
+
+mysqli_set_charset($conn, 'utf8mb4');
+
+// ==========================
+// 1) DELETE (po potwierdzeniu)
+// ==========================
+if (isset($_GET['potwierdz'])) {
+    $id = (int)$_GET['potwierdz'];
+
+    // ZMIEN NA KOLLOKWIUM: tabela i nazwa kolumny ID
+    $stmt = mysqli_prepare($conn, "DELETE FROM gracze WHERE gracz_id = ?");
+    mysqli_stmt_bind_param($stmt, "i", $id);
+    mysqli_stmt_execute($stmt);
+    mysqli_stmt_close($stmt);
+}
+
+// ==========================
+// 2) UPDATE (po formularzu POST)
+// ==========================
+if (isset($_POST['id'])) {
+    $id = (int)$_POST['id'];
+
+    // ZMIEN NA KOLLOKWIUM: nazwy pól zgodne z formularzem
+    $imie       = $_POST['imie'] ?? '';
+    $nazwisko   = $_POST['nazwisko'] ?? '';
+    $numer      = (int)($_POST['numer'] ?? 0);
+    $fk_id      = (int)($_POST['fk_id'] ?? 0); // np. druzyna_id / klasa_id / kategoria_id
+
+    // ZMIEN NA KOLLOKWIUM: tabela i kolumny w SET + nazwa kolumny ID w WHERE
+    $stmt = mysqli_prepare(
+        $conn,
+        "UPDATE gracze SET imie = ?, nazwisko = ?, numer = ?, druzyna_id = ? WHERE gracz_id = ?"
+    );
+    mysqli_stmt_bind_param($stmt, "ssiii", $imie, $nazwisko, $numer, $fk_id, $id);
+    mysqli_stmt_execute($stmt);
+    mysqli_stmt_close($stmt);
+
+    // ==========================
+    // 2a) OPCJONALNIE: korekta liczników w tabeli powiązanej (jak u Ciebie z druzyny)
+    // Jeśli na kolokwium masz "liczba_*", włącz to i dopasuj nazwy.
+    // ==========================
+    /*
+    $poprzedni_fk_id = (int)($_POST['poprzedni_fk_id'] ?? 0);
+
+    if ($poprzedni_fk_id !== $fk_id) {
+        // ZMIEN: tabela i nazwy kolumn
+        $stmt = mysqli_prepare($conn, "UPDATE druzyny SET liczba_graczy = liczba_graczy + 1 WHERE druzyna_id = ?");
+        mysqli_stmt_bind_param($stmt, "i", $fk_id);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
+
+        $stmt = mysqli_prepare($conn, "UPDATE druzyny SET liczba_graczy = liczba_graczy - 1 WHERE druzyna_id = ?");
+        mysqli_stmt_bind_param($stmt, "i", $poprzedni_fk_id);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
+    }
+    */
+}
+
+// ==========================
+// 3) SELECT do listy
+// ==========================
+
+// WARIANT A (bez JOIN) — ZMIEN NA KOLLOKWIUM:
+$sql = "SELECT * FROM gracze";
+
+// WARIANT B (z JOIN) — odkomentuj i dopasuj:
+/*
+$sql = "SELECT gracze.gracz_id, gracze.imie, gracze.nazwisko, gracze.numer,
+               druzyny.nazwa AS nazwa_powiazana
+        FROM gracze
+        JOIN druzyny ON gracze.druzyna_id = druzyny.druzyna_id";
+*/
+
+$result = mysqli_query($conn, $sql) or die("Błąd SELECT: " . mysqli_error($conn));
+?>
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <title>Prezentacja</title>
+</head>
+<body>
+
+<h2>Lista</h2>
+
+<table border="1" cellpadding="6" cellspacing="0">
+  <tr>
+    <!-- ZMIEN NA KOLLOKWIUM: nagłówki -->
+    <th>ID</th>
+    <th>Imię</th>
+    <th>Nazwisko</th>
+    <th>Numer</th>
+    <th>Akcje</th>
+  </tr>
+
+  <?php while ($row = mysqli_fetch_assoc($result)): ?>
+    <?php
+      // ZMIEN NA KOLLOKWIUM: nazwa kolumny ID
+      $rowId = (int)$row['gracz_id'];
+
+      $isDeleteMode = isset($_GET['usun']) && ((int)$_GET['usun'] === $rowId);
+    ?>
+    <tr<?php if ($isDeleteMode) echo ' style="background-color:#f8caca"'; ?>>
+      <!-- ZMIEN NA KOLLOKWIUM: kolumny wypisywane -->
+      <td><?= $rowId ?></td>
+      <td><?= htmlspecialchars($row['imie'] ?? '') ?></td>
+      <td><?= htmlspecialchars($row['nazwisko'] ?? '') ?></td>
+      <td><?= htmlspecialchars($row['numer'] ?? '') ?></td>
+
+      <td>
+        <!-- ZMIEN NA KOLLOKWIUM: nazwa pliku i parametr ID -->
+        <a href="zmienX.php?id=<?= $rowId ?>">zmień</a>
+        |
+        <?php if ($isDeleteMode): ?>
+          <a href="prezentacjaX.php?potwierdz=<?= $rowId ?>">potwierdź</a>
+        <?php else: ?>
+          <a href="prezentacjaX.php?usun=<?= $rowId ?>">usuń</a>
+        <?php endif; ?>
+      </td>
+    </tr>
+  <?php endwhile; ?>
+</table>
+
+</body>
+</html>
+<?php
+mysqli_free_result($result);
+mysqli_close($conn);
+ziutko-ptiszek
+<?php
+include 'autoryzacja.php';
+
+$conn = mysqli_connect($dbhost, $dbuser, $dbpass, $dbname)
+    or die("Błąd połączenia: " . mysqli_connect_error());
+
+mysqli_set_charset($conn, 'utf8mb4');
+
+// ZMIEN NA KOLLOKWIUM: nazwa parametru (tu: id)
+$id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+
+// ZMIEN NA KOLLOKWIUM: tabela i nazwa kolumny ID
+$stmt = mysqli_prepare($conn, "SELECT * FROM gracze WHERE gracz_id = ?");
+mysqli_stmt_bind_param($stmt, "i", $id);
+mysqli_stmt_execute($stmt);
+
+$res = mysqli_stmt_get_result($stmt);
+$row = mysqli_fetch_assoc($res);
+
+mysqli_stmt_close($stmt);
+
+if (!$row) {
+    die("Nie znaleziono rekordu o ID=" . $id);
+}
+?>
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <title>Edycja</title>
+</head>
+<body>
+
+<h2>Edycja rekordu ID: <?= (int)$row['gracz_id'] ?></h2>
+
+<form action="prezentacjaX.php" method="post">
+  <!-- ZMIEN NA KOLLOKWIUM: nazwy pól i kolumn -->
+  Imię: <input name="imie" value="<?= htmlspecialchars($row['imie'] ?? '') ?>"><br><br>
+  Nazwisko: <input name="nazwisko" value="<?= htmlspecialchars($row['nazwisko'] ?? '') ?>"><br><br>
+  Numer: <input name="numer" value="<?= htmlspecialchars($row['numer'] ?? '') ?>"><br><br>
+
+  <!-- fk_id = np. druzyna_id / klasa_id / kategoria_id -->
+  FK ID: <input name="fk_id" value="<?= htmlspecialchars($row['druzyna_id'] ?? '') ?>"><br><br>
+
+  <!-- ID rekordu: MUSI mieć tę samą nazwę, którą sprawdzasz w prezentacjaX.php (tu: id) -->
+  <input type="hidden" name="id" value="<?= (int)$row['gracz_id'] ?>">
+
+  <!-- OPCJONALNIE do liczników: zapamiętaj starą wartość FK -->
+  <!-- <input type="hidden" name="poprzedni_fk_id" value="<?= (int)($row['druzyna_id'] ?? 0) ?>"> -->
+
+  <input type="submit" value="Zapisz zmiany">
+</form>
+
+<p><a href="prezentacjaX.php">Wróć do listy</a></p>
+
+</body>
+</html>
+<?php mysqli_close($conn); ?>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Generator Postaci RPG</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>Generator Postaci RPG</h1>
+      <p>Stwórz swoją unikalną postać RPG w kilku prostych krokach!</p>
+    </div>
+  </header>
+
+  <main>
+    <section id="generator" class="container">
+      <h2>Stwórz swoją postać</h2>
+      <form id="character-form">
+        <div class="form-group">
+          <label for="race">Rasa:</label>
+          <select id="race">
+            <option value="Człowiek">Człowiek</option>
+            <option value="Elf">Elf</option>
+            <option value="Krasnolud">Krasnolud</option>
+            <option value="Ork">Ork</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="class">Klasa:</label>
+          <select id="class">
+            <option value="Wojownik">Wojownik</option>
+            <option value="Mag">Mag</option>
+            <option value="Łowca">Łowca</option>
+            <option value="Kapłan">Kapłan</option>
+          </select>
+        </div>
+    
+        <div id="attributes">
+          <h3>Atrybuty</h3>
+          <div class="form-group">
+            <label for="remaining-points-input">Pozostałe punkty:</label>
+            <input type="text" id="remaining-points-input" value="10" readonly>
+          </div>
+          <div class="attribute-row">
+            <label for="strength-value">Siła:</label>
+            <button type="button" class="decrease" data-attribute="strength">−</button>
+            <input type="text" id="strength-value" value="0" readonly>
+            <button type="button" class="increase" data-attribute="strength">+</button>
+          </div>
+          <div class="attribute-row">
+            <label for="dexterity-value">Zręczność:</label>
+            <button type="button" class="decrease" data-attribute="dexterity">−</button>
+            <input type="text" id="dexterity-value" value="0" readonly>
+            <button type="button" class="increase" data-attribute="dexterity">+</button>
+          </div>
+          <div class="attribute-row">
+            <label for="intelligence-value">Inteligencja:</label>
+            <button type="button" class="decrease" data-attribute="intelligence">−</button>
+            <input type="text" id="intelligence-value" value="0" readonly>
+            <button type="button" class="increase" data-attribute="intelligence">+</button>
+          </div>
+          <div class="attribute-row">
+            <label for="charisma-value">Charyzma:</label>
+            <button type="button" class="decrease" data-attribute="charisma">−</button>
+            <input type="text" id="charisma-value" value="0" readonly>
+            <button type="button" class="increase" data-attribute="charisma">+</button>
+          </div>
+        </div>
+    
+        <button type="button" id="generate-character">Generuj Postać</button>
+      </form>
+    </section>
+    
+    <section id="result" class="container">
+      <h2>Twoja Postać</h2>
+      <p id="character-result">Tutaj pojawi się wynik...</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>© 2025 Generator Postaci RPG. Wszystkie prawa zastrzeżone.</p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

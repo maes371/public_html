@@ -1,0 +1,292 @@
+# Bazy danych 2 – ŚCIĄGAWKA NA KOLOKWIUM
+
+**Styl proceduralny (PHP + MySQLi) – WERSJA Z KOMENTARZAMI**
+
+Autor: **Stanisław Warchoł**
+
+---
+
+## 1. Co oznacza „styl proceduralny” na BD2
+
+**Styl proceduralny** oznacza, że:
+
+* kod wykonywany jest linijka po linijce (od góry do dołu)
+* NIE używamy klas ani obiektów
+* NIE używamy `new`, `->`, `$this`
+* korzystamy wyłącznie z funkcji `mysqli_*`
+
+Dzięki temu kod jest prosty, przewidywalny i zgodny z wymaganiami BD2.
+
+```php
+// nawiązanie połączenia z bazą danych
+$conn = mysqli_connect($dbhost, $dbuser, $dbpass, $dbname);
+```
+
+---
+
+## 2. Autoryzacja – zawsze ten sam schemat
+
+### plik: `autoryzacja.php`
+
+Ten plik zawiera **TYLKO dane logowania** do bazy.
+
+```php
+// adres serwera MySQL
+$dbhost = "localhost";
+
+// login do bazy danych
+$dbuser = "user";
+
+// hasło do bazy danych
+$dbpass = "haslo";
+
+// nazwa bazy danych
+$dbname = "baza";
+```
+
+❗ Plik ten **NIGDY nie jest wysyłany prowadzącemu**
+
+### dołączenie pliku w innych skryptach
+
+```php
+// wczytanie danych logowania
+include "autoryzacja.php";
+
+// próba połączenia z bazą danych
+$conn = mysqli_connect($dbhost, $dbuser, $dbpass, $dbname)
+    or die("Błąd połączenia z bazą danych");
+```
+
+---
+
+## 3. Wyświetlanie danych z tabeli (SELECT)
+
+```php
+// wykonanie zapytania SQL pobierającego wszystkie rekordy z tabeli gracze
+$result = mysqli_query($conn, "SELECT * FROM gracze");
+
+// rozpoczęcie tabeli HTML
+echo "<table border='1'>";
+
+// pobieranie kolejnych wierszy z wyniku zapytania
+while ($row = mysqli_fetch_array($result)) {
+    echo "<tr>";
+
+    // wyświetlenie kolumn z tabeli
+    echo "<td>".$row['imie']."</td>";
+    echo "<td>".$row['nazwisko']."</td>";
+
+    echo "</tr>";
+}
+
+// zakończenie tabeli HTML
+echo "</table>";
+```
+
+`mysqli_fetch_array()` zwraca **jeden rekord naraz** jako tablicę.
+
+---
+
+## 4. Formularz HTML + INSERT (dodawanie danych)
+
+### Formularz – zbieranie danych od użytkownika
+
+```html
+<form method="post">
+    Imię: <input type="text" name="imie"><br>
+    Nazwisko: <input type="text" name="nazwisko"><br>
+    Drużyna ID: <input type="number" name="druzyna_id"><br>
+    <input type="submit" value="Dodaj">
+</form>
+```
+
+### INSERT – zapis danych do bazy
+
+```php
+// sprawdzamy czy formularz został wysłany
+if (isset($_POST['imie'])) {
+
+    // zapytanie SQL dodające nowy rekord
+    mysqli_query($conn,
+        "INSERT INTO gracze VALUES (
+            NULL,                       -- AUTO_INCREMENT
+            '".$_POST['imie']."',      -- imię
+            '".$_POST['nazwisko']."',  -- nazwisko
+            ".$_POST['druzyna_id']."   -- id drużyny
+        )"
+    );
+}
+```
+
+---
+
+## 5. Usuwanie rekordu z potwierdzeniem (DELETE)
+
+### etap 1 – zaznaczenie rekordu
+
+```php
+// jeśli kliknięto "usuń"
+if (isset($_GET['usun']) && $_GET['usun'] == $row['gracz_id']) {
+    echo "<tr style='background:red'>";
+}
+```
+
+### etap 2 – faktyczne usunięcie
+
+```php
+// jeśli kliknięto "potwierdź"
+if (isset($_GET['potwierdz'])) {
+    mysqli_query($conn,
+        "DELETE FROM gracze WHERE gracz_id=".intval($_GET['potwierdz'])
+    );
+}
+```
+
+`intval()` zabezpiecza przed błędnymi danymi.
+
+---
+
+## 6. Edycja danych (UPDATE)
+
+```php
+// sprawdzamy czy formularz edycji został zatwierdzony
+if (isset($_POST['gracz_id'])) {
+
+    // aktualizacja danych wybranego gracza
+    mysqli_query($conn,
+        "UPDATE gracze SET
+            imie='".$_POST['imie']."',
+            nazwisko='".$_POST['nazwisko']."'
+         WHERE gracz_id=".$_POST['gracz_id']
+    );
+}
+```
+
+---
+
+## 7. JOIN – wyświetlanie nazwy drużyny zamiast ID
+
+```sql
+SELECT gracze.*, druzyny.nazwa
+FROM gracze
+JOIN druzyny ON gracze.druzyna_id = druzyny.druzyna_id;
+```
+
+```php
+// zamiast ID drużyny wyświetlamy jej nazwę
+echo $row['nazwa'];
+```
+
+---
+
+## 8. Transakcje (BEGIN / COMMIT / ROLLBACK)
+
+Transakcja gwarantuje, że **wszystkie zmiany wykonają się razem** albo żadna.
+
+```php
+// wyłączamy automatyczne zatwierdzanie
+mysqli_autocommit($conn, false);
+
+// rozpoczynamy transakcję
+mysqli_begin_transaction($conn);
+
+// tutaj wykonujemy kilka zapytań UPDATE / INSERT
+
+if ($blad) {
+    // cofnięcie wszystkich zmian
+    mysqli_rollback($conn);
+} else {
+    // zatwierdzenie zmian
+    mysqli_commit($conn);
+}
+
+// ponowne włączenie autocommit
+mysqli_autocommit($conn, true);
+```
+
+---
+
+## 9. Trigger – automatyczne śledzenie zmian
+
+Trigger wykonuje się **automatycznie** po UPDATE.
+
+```sql
+DELIMITER $$
+CREATE TRIGGER sledzenie_transferow
+AFTER UPDATE ON gracze
+FOR EACH ROW
+BEGIN
+  -- sprawdzamy czy zmieniła się drużyna
+  IF OLD.druzyna_id <> NEW.druzyna_id THEN
+    INSERT INTO transfery
+    SET gracz_id = OLD.gracz_id,
+        poprzednia_druzyna_id = OLD.druzyna_id,
+        nowa_druzyna_id = NEW.druzyna_id,
+        data = NOW();
+  END IF;
+END$$
+DELIMITER ;
+```
+
+`OLD` – dane przed zmianą
+`NEW` – dane po zmianie
+
+---
+
+## 10. Liczba graczy w drużynie
+
+```sql
+ALTER TABLE druzyny ADD liczba_graczy INT;
+```
+
+```sql
+UPDATE druzyny d
+SET liczba_graczy = (
+  SELECT COUNT(*) FROM gracze g
+  WHERE g.druzyna_id = d.druzyna_id
+);
+```
+
+---
+
+## 11. Transfer + budżet
+
+Zasady:
+
+* drużyna kupująca musi mieć środki
+* pieniądze są przenoszone między drużynami
+* wszystko w transakcji
+
+```sql
+UPDATE druzyny SET budzet = budzet - KWOTA WHERE druzyna_id = NOWA;
+UPDATE druzyny SET budzet = budzet + KWOTA WHERE druzyna_id = STARA;
+```
+
+---
+
+## 12. Najczęstsze pytania
+
+**Dlaczego GET?** – do akcji na rekordach
+
+**Dlaczego POST?** – do formularzy
+
+**Dlaczego transakcja?** – spójność danych
+
+**Dlaczego trigger?** – automatyczna historia zmian
+
+---
+
+## 13. Checklista na kolokwium
+
+* [ ] proceduralny mysqli
+* [ ] brak klas
+* [ ] include autoryzacja.php
+* [ ] JOIN zamiast ID
+* [ ] DELETE z potwierdzeniem
+* [ ] UPDATE przez formularz
+* [ ] transakcja
+* [ ] trigger
+
+---
+
+**Z tą ściągawką jesteś w stanie napisać wszystko od zera na innych danych.**
